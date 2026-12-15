@@ -1,9 +1,12 @@
-# Blueprint do Render: app (Node) + PostgreSQL.
+# Blueprint do Render do SuportHub: app (Node) + PostgreSQL.
+# O serviço web mantém o nome (atualizacao-intelite) para o endereço público e os links curtos do APK continuarem valendo.
+# O banco é NOVO (suporthub-db): o sistema recomeça do zero, sem dados das versões antigas. O banco antigo (intelite-db)
+# não é tocado: apague-o no painel do Render quando não precisar mais dele.
 # Como usar: Render → New → Blueprint → escolha este repositório. O Render pede ADMIN_EMAIL e ADMIN_PASSWORD
 # na criação (valores não ficam no repositório). Os nomes de plano abaixo seguem a documentação atual do Render:
 # confira/ajuste os planos no painel antes de confirmar.
 databases:
-  - name: intelite-db
+  - name: suporthub-db
     plan: 0.1c-256mb
     region: ohio
     databaseName: intelite
@@ -26,7 +29,7 @@ services:
         value: 22.12.0
       - key: DATABASE_URL
         fromDatabase:
-          name: intelite-db
+          name: suporthub-db
           property: connectionString
       - key: SESSION_SECRET
         generateValue: true

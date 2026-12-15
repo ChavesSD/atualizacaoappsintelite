@@ -1,7 +1,7 @@
 {
   "schemaVersion": 2,
   "generatedAt": "2026-11-12T12:00:00.000Z",
-  "title": "Design System: Central de Atualização Intelite",
+  "title": "Design System: SuportHub Intelite",
   "extensions": {
     "colorMeta": {
       "brand": { "role": "primary", "displayName": "Azul Intelite", "canonical": "#4c9bff", "tonalRamp": ["#0a1a33", "#0c1d38", "#1c4f94", "#3a82e0", "#4c9bff", "#6aaeff", "#8ec0ff", "#e8f2ff"] },

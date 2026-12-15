@@ -14,3 +14,10 @@ nohup.out
 .next-*
 .impeccable/review
 .impeccable/mocks
+.dev-server.log
+.next*/
+
+# documentos pesados de referência e segredos do sistema antigo (não vão para o git)
+.env.*
+!.env.example
+docs/**/*.pdf

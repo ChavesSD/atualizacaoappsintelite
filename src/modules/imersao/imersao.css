@@ -1,0 +1,94 @@
+/*
+ * Imersão AI — estilos isolados do módulo (carregados só no layout de /imersao).
+ * Sem o preflight global do Tailwind: o reset e o tema pixel valem apenas dentro de .imersao-root, para não vazar no hub.
+ *
+ * Camadas: unlayered > layers (normal). Como o CSS global do hub é sem camadas e venceria as utilidades do Tailwind,
+ * as utilidades entram com "important"; o tema pixel (cantos retos, painéis) fica numa camada anterior às utilidades,
+ * onde um !important vence o das utilidades (ordem invertida em declarações importantes).
+ */
+@layer theme, base, imersao, utilities;
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities) important source(none);
+@source "./";
+
+.imersao-root {
+  --font-pixel: 'Press Start 2P', 'Courier New', monospace;
+  --font-body: 'VT323', 'Courier New', monospace;
+  /* mesmo valor do html{font-size:21px} do jogo original; o plugin escala o rem do Tailwind por 21/16 */
+  font-size: 21px;
+  position: relative;
+  height: 100dvh;
+  width: 100%;
+  overflow: hidden;
+  background: #07121f;
+  color: #fff;
+  font-family: var(--font-body);
+  font-weight: 400;
+  line-height: 1.5;
+  letter-spacing: 0.01em;
+  -webkit-font-smoothing: none;
+  -webkit-text-size-adjust: 100%;
+  text-align: left;
+  isolation: isolate;
+}
+
+/* ───── reset mínimo (no lugar do preflight), só dentro do jogo ───── */
+.imersao-root *, .imersao-root *::before, .imersao-root *::after { box-sizing: border-box; border: 0 solid currentColor; }
+.imersao-root h1, .imersao-root h2, .imersao-root h3, .imersao-root h4, .imersao-root p, .imersao-root ul, .imersao-root ol,
+.imersao-root figure, .imersao-root blockquote { margin: 0; padding: 0; }
+.imersao-root ul, .imersao-root ol { list-style: none; }
+.imersao-root h1, .imersao-root h2, .imersao-root h3, .imersao-root h4 { font-size: inherit; font-weight: inherit; text-wrap: initial; }
+.imersao-root a { color: inherit; text-decoration: inherit; text-underline-offset: initial; }
+.imersao-root img, .imersao-root video, .imersao-root canvas, .imersao-root svg { display: block; vertical-align: middle; max-width: none; }
+.imersao-root img, .imersao-root video { height: auto; }
+.imersao-root button, .imersao-root input, .imersao-root select, .imersao-root textarea {
+  font: inherit; letter-spacing: inherit; color: inherit; background: transparent; margin: 0; padding: 0; min-height: 0;
+  border-radius: 0; text-transform: none;
+}
+.imersao-root button, .imersao-root [role='button'] { cursor: pointer; }
+.imersao-root button:disabled { cursor: default; }
+.imersao-root input[type='range'], .imersao-root input[type='checkbox'], .imersao-root input[type='radio'] { padding: 0; width: auto; accent-color: #3F85C9; }
+.imersao-root input[type='range'] { width: auto; }
+.imersao-root :focus-visible { outline: 3px solid #ffd54a; outline-offset: 2px; }
+.imersao-root [hidden] { display: none !important; }
+
+/* ───── tema pixel (estilo Minecraft) ───── */
+.imersao-root h1, .imersao-root h2, .imersao-root h3 { font-family: var(--font-pixel); letter-spacing: 0; line-height: 1.35; }
+.imersao-root h2 { font-size: 1.15rem; }
+.imersao-root h3 { font-size: 0.8rem; }
+.imersao-root kbd { font-family: var(--font-pixel); font-size: 0.6rem; }
+.imersao-root canvas { image-rendering: pixelated; }
+.imersao-root img { image-rendering: auto; }
+.imersao-root button:not(.ts-play):not([role='radio']):not([aria-label]) { image-rendering: pixelated; }
+
+/* corpo do texto e cantos retos em tudo (uma camada antes das utilidades: o !important daqui vence) */
+@layer imersao {
+  .imersao-root *, .imersao-root *::before, .imersao-root *::after { border-radius: 0 !important; }
+
+  /* painéis e janelas: borda grossa + sombra dura (como a interface do jogo) */
+  .imersao-root [role='dialog'] > div,
+  .imersao-root .text-slate-900.bg-white,
+  .imersao-root .mc-panel {
+    border: 4px solid #1a1f2b !important;
+    box-shadow: inset 3px 3px 0 rgba(255, 255, 255, 0.55), inset -3px -3px 0 rgba(0, 0, 0, 0.12), 8px 8px 0 rgba(0, 0, 0, 0.45) !important;
+  }
+}
+
+/* botões em degrau */
+.imersao-root .bg-sky-600, .imersao-root .bg-\[\#3F85C9\] {
+  box-shadow: inset -3px -3px 0 rgba(0, 0, 0, 0.28), inset 3px 3px 0 rgba(255, 255, 255, 0.35);
+  border: 2px solid rgba(0, 0, 0, 0.55);
+}
+
+/* estado de carregando da rota */
+.imersao-root .imersao-loading { display: grid; height: 100%; place-items: center; background: #07121f; color: #cfe6ff; font-size: 1.1rem; }
+
+@media (prefers-reduced-motion: reduce) {
+  .imersao-root .animate-pulse, .imersao-root .animate-bounce, .imersao-root .ts-rise, .imersao-root .ts-chip { animation: none !important; }
+}
+
+/* contraste (WCAG AA): texto branco em botões precisa de fundo mais escuro que o azul da marca/sky-600/teal-600 */
+.imersao-root button.bg-\[\#3F85C9\], .imersao-root a.bg-\[\#3F85C9\], .imersao-root .bg-sky-600 { background-color: #2b6cb0; }
+.imersao-root button.bg-\[\#3F85C9\]:hover, .imersao-root a.bg-\[\#3F85C9\]:hover, .imersao-root .bg-sky-600:hover { background-color: #245b95; }
+.imersao-root .bg-teal-600 { background-color: #0f766e; }
+.imersao-root .bg-teal-600:hover { background-color: #0d5f59; }

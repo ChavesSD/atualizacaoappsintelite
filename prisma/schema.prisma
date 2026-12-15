@@ -1,5 +1,8 @@
-// Central de Atualização do Atendimento Inteligente — modelo simples.
-// Um "Envio" = um cliente passando pelo tutorial. Tudo que o cliente declara fica separado do que a equipe confirma.
+// SuportHub — banco único dos módulos da Intelite.
+//  • Identidade e acesso: User, AuditLog
+//  • Atualização: Submission, Photo, Activity, Step, Setting, FileBlob
+//  • Feedback: Feedback
+// Um "Envio" (Atualização) = um cliente passando pelo tutorial. O que o cliente declara fica separado do que a equipe confirma.
 
 generator client {
   provider = "prisma-client-js"
@@ -149,12 +152,86 @@ model Setting {
   value String
 }
 
-model AdminUser {
-  id           String  @id @default(cuid())
-  email        String  @unique
-  name         String
-  passwordHash String
-  active       Boolean @default(true)
+enum Role {
+  ADMIN
+  SUPERVISOR
+  EMPLOYEE
+}
+
+enum Sector {
+  SUPORTE
+  COMERCIAL
+  RH
+  GERAL
+}
+
+enum FeedbackType {
+  POSITIVE
+  NEGATIVE
+  NEUTRAL
+}
+
+/// Conta única da equipe Intelite (todos os módulos). `username` aceita e-mail ou apelido, sempre em minúsculas.
+model User {
+  id             String    @id @default(cuid())
+  username       String    @unique
+  name           String
+  passwordHash   String
+  role           Role      @default(EMPLOYEE)
+  sector         Sector    @default(GERAL)
+  /// Chave da foto de perfil no storage (nunca a imagem dentro da linha).
+  avatarKey      String?
+  /// Notas de 0 a 5: atendimento, proatividade, tratamento, agilidade, dificuldade.
+  skills         Json      @default("{}")
+  resolutionRate Int       @default(0)
+  active         Boolean   @default(true)
+  /// Incrementa ao trocar a senha ou desativar: derruba as sessões já emitidas.
+  tokenVersion   Int       @default(0)
+  /// Senha provisória (criada pelo administrador, importada ou redefinida): a pessoa precisa trocá-la no primeiro acesso.
+  mustChangePassword Boolean @default(false)
+  lastLoginAt    DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  feedbacksSent     Feedback[] @relation("FeedbackSender")
+  feedbacksReceived Feedback[] @relation("FeedbackReceiver")
+
+  @@index([role, sector])
+}
+
+/// Feedback entre colegas (módulo Feedback). Quando `anonymous`, o remetente nunca é exposto a quem recebe.
+model Feedback {
+  id             String       @id @default(cuid())
+  senderId       String?
+  receiverId     String
+  receiverSector Sector
+  content        String
+  attachmentKey  String?
+  rating         Int
+  type           FeedbackType @default(NEUTRAL)
+  anonymous      Boolean      @default(true)
+  createdAt      DateTime     @default(now())
+
+  sender   User? @relation("FeedbackSender", fields: [senderId], references: [id], onDelete: SetNull)
+  receiver User  @relation("FeedbackReceiver", fields: [receiverId], references: [id], onDelete: Cascade)
+
+  @@index([receiverId, createdAt])
+  @@index([senderId, createdAt])
+  @@index([receiverSector, type])
+}
+
+/// Trilha de auditoria das ações administrativas (quem fez o quê e quando).
+model AuditLog {
+  id        String   @id @default(cuid())
+  actorId   String?
+  actorName String
+  action    String
+  target    String?
+  meta      Json?
+  at        DateTime @default(now())
+
+  @@index([at])
+  @@index([actorId])
 }
 
 /// Arquivos (fotos e imagens do tutorial) guardados no banco quando STORAGE_DRIVER=db.
@@ -163,4 +240,13 @@ model FileBlob {
   key       String   @id
   data      Bytes
   createdAt DateTime @default(now())
+}
+
+/// Contadores do limitador de tentativas (login, envios públicos...). No banco para valer em todas as instâncias do app.
+model RateBucket {
+  key     String   @id
+  count   Int
+  resetAt DateTime
+
+  @@index([resetAt])
 }

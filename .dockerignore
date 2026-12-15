@@ -1,9 +1,16 @@
 node_modules
 .next
+.next-build
 .git
+.github
 .env
+.env.*
+!.env.example
 .local-db
 storage
 test-results
 playwright-report
+tests
+tools
+docs
 *.log

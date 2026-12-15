@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import { Readable } from "node:stream";
-import { parseRange } from "./downloads";
+import { parseRange } from "./range";
 import { notFound } from "./http";
 
 /**

@@ -1,7 +1,7 @@
 ---
 version: 1
 slug: "src-components-tutorialapp-tsx"
-primary_target: "src/components/TutorialApp.tsx"
+primary_target: "src/modules/atualizacao/components/TutorialApp.tsx"
 related_targets: []
 ---
 

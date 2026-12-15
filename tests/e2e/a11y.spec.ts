@@ -31,11 +31,11 @@ test("acessibilidade automática: cliente e admin, claro e escuro", async ({ pag
   const api = page.request;
 
   // ── cliente ──
-  await page.goto("/");
+  await page.goto("/atualizacao");
   await page.getByLabel("Seu nome").waitFor();
   await scan(page, project, "cliente: abertura");
 
-  await api.post("/api/submissions", { data: { company: "Rede Exemplo Ltda", contactName: "Maria Souza" } });
+  await api.post("/api/atualizacao/submissions", { data: { company: "Rede Exemplo Ltda", contactName: "Maria Souza" } });
   await page.reload();
   await page.getByRole("heading", { level: 1, name: "Atualizar o aplicativo" }).waitFor();
   await page.getByRole("heading", { level: 2, name: "Prepare o Mini PC" }).waitFor();
@@ -52,7 +52,7 @@ test("acessibilidade automática: cliente e admin, claro e escuro", async ({ pag
   await page.getByRole("button", { name: /Próximo passo/ }).click();
   await scan(page, project, "cliente: atualizar (último passo)");
 
-  await api.patch("/api/submissions/me", { data: { installed: true, step: 1 } });
+  await api.patch("/api/atualizacao/submissions/me", { data: { installed: true, step: 1 } });
   await page.reload();
   await page.getByRole("button", { name: /Está tudo certo/ }).waitFor();
   await scan(page, project, "cliente: conferir a tela");
@@ -61,22 +61,22 @@ test("acessibilidade automática: cliente e admin, claro e escuro", async ({ pag
   await page.getByText("Ajuste necessário").waitFor();
   await scan(page, project, "cliente: ajuste de tela");
 
-  await api.patch("/api/submissions/me", { data: { framing: { outcome: "CORRETO", issues: [] }, step: 2 } });
+  await api.patch("/api/atualizacao/submissions/me", { data: { framing: { outcome: "CORRETO", issues: [] }, step: 2 } });
   await page.reload();
   await page.getByRole("heading", { level: 1, name: "Enviar uma foto" }).waitFor();
   await scan(page, project, "cliente: foto (vazio)");
 
-  await api.post("/api/submissions/me/photos", { multipart: { file: { name: "f.png", mimeType: "image/png", buffer: PNG } } });
+  await api.post("/api/atualizacao/submissions/me/photos", { multipart: { file: { name: "f.png", mimeType: "image/png", buffer: PNG } } });
   await page.reload();
   await page.getByAltText("Foto 1 da tela enviada").waitFor();
   await scan(page, project, "cliente: foto (enviada)");
 
-  await api.patch("/api/submissions/me", { data: { step: 3 } });
+  await api.patch("/api/atualizacao/submissions/me", { data: { step: 3 } });
   await page.reload();
   await page.getByText("Como foi a experiência?").waitFor();
   await scan(page, project, "cliente: finalizar");
 
-  await api.post("/api/submissions/me/submit", { data: { rating: 5 } });
+  await api.post("/api/atualizacao/submissions/me/submit", { data: { rating: 5 } });
   await page.reload();
   await page.getByText("Recebemos o seu envio").waitFor();
   await scan(page, project, "cliente: enviado");
@@ -84,21 +84,24 @@ test("acessibilidade automática: cliente e admin, claro e escuro", async ({ pag
   // ── admin ──
   const ctx = await browser.newContext({ baseURL: "http://localhost:3200", viewport: info.project.use.viewport ?? undefined, ...(info.project.use.isMobile ? { isMobile: true, hasTouch: true, userAgent: info.project.use.userAgent } : {}) });
   const admin = await ctx.newPage();
-  await admin.goto("/admin/login");
-  await admin.getByLabel("E-mail").waitFor();
+  await admin.goto("/login?next=/admin/atualizacao");
+  await admin.getByLabel("Usuário ou e-mail").waitFor();
   await scan(admin, project, "admin: login");
 
-  const login = await ctx.request.post("/api/admin/login", { data: { email: "admin@intelite.local", password: "senha-e2e-123456" } });
+  const login = await ctx.request.post("/api/auth/login", { data: { username: "admin@intelite.local", password: "senha-e2e-123456" } });
   expect(login.status()).toBe(200);
-  const list = await (await ctx.request.get("/api/admin/submissions")).json();
+  const list = await (await ctx.request.get("/api/admin/atualizacao/submissions")).json();
   const id = list.items[0].id as string;
 
   for (const [path, ready, name] of [
-    ["/admin", "Envios", "admin: painel"],
-    [`/admin/envios/${id}`, "Linha do tempo", "admin: envio"],
-    ["/admin/conteudo", "Conteúdo do tutorial", "admin: conteúdo"],
+    ["/", "Tudo o que o suporte", "hub"],
+    ["/admin", "Últimas ações", "admin: painel"],
+    ["/admin/atualizacao", "Envios", "admin: envios"],
+    ["/admin/auditoria", "As 200 ações", "admin: auditoria"],
+    [`/admin/atualizacao/envios/${id}`, "Linha do tempo", "admin: envio"],
+    ["/admin/atualizacao/conteudo", "Conteúdo do tutorial", "admin: conteúdo"],
     ["/admin/usuarios", "Novo usuário", "admin: usuários"],
-    ["/admin/conta", "Alterar senha", "admin: conta"],
+    ["/conta", "Alterar senha", "admin: conta"],
     ["/nao-existe", "Página não encontrada", "404"],
   ] as const) {
     await admin.goto(path);
@@ -107,7 +110,7 @@ test("acessibilidade automática: cliente e admin, claro e escuro", async ({ pag
   }
 
   // ── limpeza (para não afetar os demais testes) ──
-  for (const s of list.items) await ctx.request.delete(`/api/admin/submissions/${s.id}`);
+  for (const s of list.items) await ctx.request.delete(`/api/admin/atualizacao/submissions/${s.id}`);
   await ctx.close();
 
   // ── relatório ──
@@ -122,7 +125,7 @@ test("acessibilidade automática: cliente e admin, claro e escuro", async ({ pag
 
 test.describe("teclado e zoom", () => {
   test("o fluxo inicial é operável só com teclado e o foco é visível", async ({ page }) => {
-    await page.goto("/");
+    await page.goto("/atualizacao");
     await page.getByLabel("Seu nome").waitFor();
     // o primeiro Tab leva ao link de pular para o conteúdo (quando existir) ou ao primeiro campo
     await page.keyboard.press("Tab");
@@ -145,14 +148,14 @@ test.describe("teclado e zoom", () => {
 
     // limpeza: apaga o envio criado por este teste (para não interferir nos demais)
     const admin = await request.newContext({ baseURL: "http://localhost:3200" });
-    await admin.post("/api/admin/login", { data: { email: "admin@intelite.local", password: "senha-e2e-123456" } });
-    const { items } = await (await admin.get("/api/admin/submissions?q=Empresa do Teclado")).json();
-    for (const it of items) await admin.delete(`/api/admin/submissions/${it.id}`);
+    await admin.post("/api/auth/login", { data: { username: "admin@intelite.local", password: "senha-e2e-123456" } });
+    const { items } = await (await admin.get("/api/admin/atualizacao/submissions?q=Empresa do Teclado")).json();
+    for (const it of items) await admin.delete(`/api/admin/atualizacao/submissions/${it.id}`);
     await admin.dispose();
   });
 
   test("zoom de 200% não gera rolagem horizontal", async ({ page }) => {
-    await page.goto("/");
+    await page.goto("/atualizacao");
     await page.getByLabel("Seu nome").waitFor();
     await page.addStyleTag({ content: "html { font-size: 200% !important }" });
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);

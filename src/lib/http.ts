@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { ZodError } from "zod";
+import { db } from "./db";
 
 export class HttpError extends Error {
   constructor(public status: number, message: string) {
@@ -57,21 +58,63 @@ export async function readJson(req: Request): Promise<unknown> {
   }
 }
 
-export const clientIp = (req: Request) =>
-  req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "local";
-
-const buckets = new Map<string, { n: number; reset: number }>();
-/** Limitador simples em memória (por instância). Em produção com várias instâncias, trocar por Redis. */
-export function rateLimit(key: string, max: number, windowMs: number) {
-  const now = Date.now();
-  const b = buckets.get(key);
-  if (!b || b.reset < now) {
-    buckets.set(key, { n: 1, reset: now + windowMs });
-    return;
-  }
-  b.n++;
-  if (b.n > max) throw new HttpError(429, "Muitas tentativas. Aguarde alguns minutos e tente novamente.");
+/**
+ * IP do cliente. O cabeçalho X-Forwarded-For pode vir forjado pelo cliente no começo da lista;
+ * cada proxy confiável acrescenta o endereço que viu no FIM. Por isso contamos a partir da direita:
+ * TRUSTED_PROXY_HOPS = quantos proxies confiáveis existem na frente do app (Render = 1, padrão).
+ * Com 0 o cabeçalho é ignorado (execução local ou sem proxy).
+ */
+export function clientIp(req: Request): string {
+  const hops = Math.max(0, Number(process.env.TRUSTED_PROXY_HOPS ?? (process.env.NODE_ENV === "production" ? 1 : 0)) || 0);
+  if (hops === 0) return "local";
+  const parts = (req.headers.get("x-forwarded-for") ?? "").split(",").map((x) => x.trim()).filter(Boolean);
+  return parts[parts.length - hops] ?? parts[0] ?? "local";
 }
-export function resetRateLimit(key: string) {
-  buckets.delete(key);
+
+/**
+ * Limitador de tentativas guardado no banco (tabela RateBucket): vale para todas as instâncias do app,
+ * sobrevive a reinícios e não cresce sem limite. Uma única instrução atômica por verificação.
+ */
+export async function rateLimit(key: string, max: number, windowMs: number): Promise<void> {
+  const now = new Date(); // uma única fonte de tempo (a do app), sem depender do fuso do banco
+  const reset = new Date(now.getTime() + windowMs);
+  const rows = await db.$queryRaw<{ count: number }[]>`
+    INSERT INTO "RateBucket" ("key", "count", "resetAt") VALUES (${key}, 1, ${reset})
+    ON CONFLICT ("key") DO UPDATE SET
+      "count"   = CASE WHEN "RateBucket"."resetAt" < ${now} THEN 1 ELSE "RateBucket"."count" + 1 END,
+      "resetAt" = CASE WHEN "RateBucket"."resetAt" < ${now} THEN ${reset} ELSE "RateBucket"."resetAt" END
+    RETURNING "count"`;
+  // Limpeza ocasional dos contadores vencidos (1 em cada 200 chamadas).
+  if (Math.random() < 0.005) void db.rateBucket.deleteMany({ where: { resetAt: { lt: new Date() } } }).catch(() => {});
+  if ((rows[0]?.count ?? 0) > max) throw new HttpError(429, "Muitas tentativas. Aguarde alguns minutos e tente novamente.");
+}
+export async function resetRateLimit(key: string): Promise<void> {
+  await db.rateBucket.deleteMany({ where: { key } }).catch(() => {});
+}
+
+/**
+ * Lê um formulário multipart com limite rígido de bytes, mesmo sem Content-Length (Transfer-Encoding: chunked):
+ * interrompe a leitura ao passar do limite, em vez de carregar o corpo inteiro na memória.
+ */
+export async function limitedFormData(req: Request, maxBytes: number, tooBigMessage: string): Promise<FormData> {
+  if (Number(req.headers.get("content-length") ?? 0) > maxBytes) throw badRequest(tooBigMessage);
+  if (!req.body) throw badRequest("Formulário inválido.");
+  const reader = req.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > maxBytes) {
+      await reader.cancel().catch(() => {});
+      throw badRequest(tooBigMessage);
+    }
+    chunks.push(value);
+  }
+  try {
+    return await new Response(Buffer.concat(chunks), { headers: { "content-type": req.headers.get("content-type") ?? "" } }).formData();
+  } catch {
+    throw badRequest("Formulário inválido.");
+  }
 }

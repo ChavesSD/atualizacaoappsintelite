@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
 import type { Photo, Submission } from "@prisma/client";
-import { resolveVideo, parseHosts, DEFAULT_VIDEO_HOSTS } from "@/lib/video";
-import { computeStats, medianMinutes, type StatRow } from "@/lib/stats";
-import { doneSteps, pendingRedo, photoOk, unlockedSteps } from "@/lib/submissions";
+import { resolveVideo, parseHosts, DEFAULT_VIDEO_HOSTS } from "@/modules/atualizacao/lib/video";
+import { computeStats, medianMinutes, type StatRow } from "@/modules/atualizacao/lib/stats";
+import { doneSteps, pendingRedo, photoOk, unlockedSteps } from "@/modules/atualizacao/lib/submissions";
 import { sniffImage } from "@/lib/upload";
-import { parseRange, sanitizeLinks } from "@/lib/downloads";
+import { sanitizeLinks } from "@/modules/atualizacao/lib/downloads";
+import { parseRange } from "@/lib/range";
 import { checkEnv } from "@/lib/preflight";
 
 describe("vídeo", () => {
@@ -163,5 +164,43 @@ describe("verificação de ambiente em produção (evita subir com valores de ex
   it("recusa DATABASE_URL ausente ou inválida", () => {
     expect(checkEnv({ ...ok, DATABASE_URL: undefined }).join(" ")).toMatch(/não está definida/);
     expect(checkEnv({ ...ok, DATABASE_URL: "isto não é url" }).join(" ")).toMatch(/válida/);
+  });
+});
+
+describe("stripMetadata", () => {
+  const jpeg = (...segs: number[][]) => Buffer.from([0xff, 0xd8, ...segs.flat(), 0xff, 0xda, 0x00, 0x02, 0x11, 0x22, 0xff, 0xd9]);
+  const app = (marker: number, payload: number[]) => [0xff, marker, 0x00, payload.length + 2, ...payload];
+
+  it("JPEG: remove EXIF/XMP, IPTC e comentário; mantém ICC e a imagem", async () => {
+    const { stripMetadata } = await import("@/lib/upload");
+    const out = stripMetadata(jpeg(app(0xe0, [1, 2]), app(0xe1, [69, 120, 105, 102, 9, 9]), app(0xe2, [7]), app(0xed, [5]), app(0xfe, [65])));
+    expect([...out]).toEqual([...jpeg(app(0xe0, [1, 2]), app(0xe2, [7]))]);
+  });
+  it("PNG: remove eXIf/tEXt e mantém IHDR/IDAT/IEND", async () => {
+    const { stripMetadata } = await import("@/lib/upload");
+    const chunk = (t: string, d: number[]) => { const b = Buffer.alloc(12 + d.length); b.writeUInt32BE(d.length, 0); b.write(t, 4, "latin1"); Buffer.from(d).copy(b, 8); return b; };
+    const sig = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+    const src = Buffer.concat([sig, chunk("IHDR", [1, 2, 3]), chunk("eXIf", [9, 9]), chunk("tEXt", [1]), chunk("IDAT", [4, 5]), chunk("IEND", [])]);
+    const out = stripMetadata(src);
+    expect(out.equals(Buffer.concat([sig, chunk("IHDR", [1, 2, 3]), chunk("IDAT", [4, 5]), chunk("IEND", [])]))).toBe(true);
+  });
+  it("bytes inválidos voltam intactos", async () => {
+    const { stripMetadata } = await import("@/lib/upload");
+    const lixo = Buffer.from([0xff, 0xd8, 0xff, 0xe1, 0xff, 0xff, 1, 2]);
+    expect(stripMetadata(lixo).equals(lixo)).toBe(true);
+  });
+});
+
+describe("clientIp e limite de requisições", () => {
+  const req = (xff: string) => new Request("http://x/", { headers: { "x-forwarded-for": xff } });
+  it("conta a partir da direita (o início do cabeçalho pode ser forjado)", async () => {
+    const { clientIp } = await import("@/lib/http");
+    process.env.TRUSTED_PROXY_HOPS = "1";
+    expect(clientIp(req("1.1.1.1, 9.9.9.9"))).toBe("9.9.9.9");
+    process.env.TRUSTED_PROXY_HOPS = "2";
+    expect(clientIp(req("evil, 8.8.8.8, 9.9.9.9"))).toBe("8.8.8.8");
+    process.env.TRUSTED_PROXY_HOPS = "0";
+    expect(clientIp(req("1.1.1.1"))).toBe("local");
+    delete process.env.TRUSTED_PROXY_HOPS;
   });
 });

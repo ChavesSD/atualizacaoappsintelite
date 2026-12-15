@@ -4,7 +4,7 @@ export function BrandBar({ children }: { children?: React.ReactNode }) {
     <header className="topbar">
       <div className="topbar-in">
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img className="logo" src="/logo-intelite.webp" alt="Intelite Tecnologia" width={162} height={60} />
+        <img className="logo" src="/brand/logo-intelite.webp" alt="Intelite Tecnologia" width={162} height={60} />
         {children}
       </div>
     </header>

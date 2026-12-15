@@ -1,6 +1,6 @@
 ---
-name: Central de Atualização Intelite
-description: Sala de projeção escura para o cliente atualizar o app Intelite com vídeo e texto em sincronia, e painel administrativo no mesmo tema preto.
+name: SuportHub Intelite
+description: Sistema de design único do SuportHub: sala de projeção escura (preto, grafite frio e uma luz azul) usada no tutorial do cliente, no hub, na administração e nos módulos internos. A experiência 3D (Imersão AI) mantém o visual próprio em pixel art.
 colors:
   bg: "#050507"
   surface: "#0c0d11"

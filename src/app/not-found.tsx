@@ -9,7 +9,7 @@ export default function NotFound() {
         <div className="card stack">
           <h1>Página não encontrada</h1>
           <p className="muted">O endereço não existe ou foi alterado.</p>
-          <Link className="btn primary" href="/">Ir para o tutorial</Link>
+          <Link className="btn primary" href="/">Ir para o início</Link>
         </div>
       </main>
       <BrandFooter />

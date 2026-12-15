@@ -3,9 +3,9 @@ import { GeistSans } from "geist/font/sans";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: { default: "Quer atualizar seu app Intelite?", template: "%s · Central Intelite" },
-  description: "Atualize o aplicativo Atendimento Inteligente (totem e painel de chamadas) com passo a passo em texto e vídeo — Intelite Tecnologia.",
-  applicationName: "Atualização do Atendimento Inteligente",
+  title: { default: "SuportHub · Intelite", template: "%s · SuportHub" },
+  description: "SuportHub: atualização de apps, repositório do suporte, feedback da equipe e experiência 3D do Atendimento Inteligente — Intelite Tecnologia.",
+  applicationName: "SuportHub",
   robots: { index: false, follow: false },
 };
 export const viewport: Viewport = {
